@@ -40,9 +40,21 @@ def find_item(code):
     return None
 
 
+# ===== Stage 3: Fine and blocking =====
+def chargeable_days(due_day, return_day):
+    count = 0
+    for day in range(due_day + 1, return_day + 1):
+        if day % 7 != 1:      # 1, 8, 15, 22, 29 are Sundays
+            count += 1
+    return max(count - GRACE, 0)
+
+
 def borrow(sid, codes, due_day):
     if sid not in students:
         print("Student does not exist.")
+        return
+    if students[sid]["fine"] > BLOCK_LIMIT:
+        print("Blocked: unpaid fine is more than Rs.", BLOCK_LIMIT)
         return
     if len(students[sid]["loans"]) + len(codes) > BORROW_LIMIT:
         print("Borrowing limit is", BORROW_LIMIT)
@@ -66,17 +78,20 @@ def borrow(sid, codes, due_day):
     print("Borrowed successfully.")
 
 
-def return_item(sid, code):
+def return_item(sid, code, return_day):
     if sid not in students:
         print("Student does not exist.")
         return
     for loan in students[sid]["loans"]:
         if loan["code"] == code:
+            days = chargeable_days(loan["due"], return_day)
+            fine = days * FINE_PER_DAY
+            students[sid]["fine"] += fine
             students[sid]["loans"].remove(loan)
             item = find_item(code)
             item["quantity"] += 1
             item["borrowed"] -= 1
-            print("Returned successfully.")
+            print("Returned. Days:", days, "Fine: Rs.", fine)
             return
     print("This student does not have this item.")
 
@@ -95,6 +110,7 @@ while True:
         borrow(sid, codes, int(input("Due day (1-30): ")))
     elif choice == "3":
         sid = input("Student ID: ").upper()
-        return_item(sid, input("Item code: ").upper())
+        code = input("Item code: ").upper()
+        return_item(sid, code, int(input("Return day (1-30): ")))
     elif choice == "0":
-        break
+        break 
