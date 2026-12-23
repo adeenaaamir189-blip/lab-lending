@@ -61,7 +61,47 @@ class Queue:
         self.items.remove(value)
 
 
+# ===== Stage 5: Undo =====
+class Stack:
+    def __init__(self):
+        self.items = []
+
+    def push(self, value):
+        self.items.append(value)
+
+    def pop(self):
+        if len(self.items) == 0:
+            return None
+        return self.items.pop()
+
+
 waiting_list = Queue()
+undo_stack = Stack()
+
+
+def take_snapshot():
+    stock = {}
+    for item in items:
+        stock[item["code"]] = (item["quantity"], item["borrowed"], item["times"])
+    accounts = {}
+    for sid in students:
+        accounts[sid] = (students[sid]["fine"], students[sid]["loans"][:])
+    return stock, accounts
+
+
+def undo():
+    action = undo_stack.pop()
+    if action is None:
+        print("Nothing to undo.")
+        return
+    stock, accounts, request, position = action
+    for item in items:
+        item["quantity"], item["borrowed"], item["times"] = stock[item["code"]]
+    for sid in students:
+        students[sid]["fine"], students[sid]["loans"] = accounts[sid]
+    if request is not None:
+        waiting_list.items.insert(position, request)
+    print("Last action undone.")
 
 
 def give_item(sid, code, due_day):
@@ -81,10 +121,12 @@ def give_to_waiting(code, day):
             if (request[1] == code and s["final_year"] == wanted
                     and s["fine"] <= BLOCK_LIMIT
                     and len(s["loans"]) < BORROW_LIMIT):
+                position = waiting_list.items.index(request)
                 waiting_list.remove(request)
                 give_item(sid, code, min(day + 7, 30))
                 print("Item given to", s["name"])
-                return
+                return request, position
+    return None, 0
 
 
 def borrow(sid, codes, due_day):
@@ -116,6 +158,8 @@ def borrow(sid, codes, due_day):
     if not available:
         return
 
+    stock, accounts = take_snapshot()
+    undo_stack.push((stock, accounts, None, 0))
     for code in codes:
         give_item(sid, code, due_day)
     print("Borrowed successfully.")
@@ -127,6 +171,7 @@ def return_item(sid, code, return_day):
         return
     for loan in students[sid]["loans"]:
         if loan["code"] == code:
+            stock, accounts = take_snapshot()
             days = chargeable_days(loan["due"], return_day)
             fine = days * FINE_PER_DAY
             students[sid]["fine"] += fine
@@ -135,13 +180,14 @@ def return_item(sid, code, return_day):
             item["quantity"] += 1
             item["borrowed"] -= 1
             print("Returned. Days:", days, "Fine: Rs.", fine)
-            give_to_waiting(code, return_day)
+            request, position = give_to_waiting(code, return_day)
+            undo_stack.push((stock, accounts, request, position))
             return
     print("This student does not have this item.")
 
 
 while True:
-    print("\n1.Items  2.Borrow  3.Return  4.Waiting list  0.Exit")
+    print("\n1.Items  2.Borrow  3.Return  4.Waiting list  5.Undo  6.Students  0.Exit")
     choice = input("Choice: ")
     if choice == "1":
         for item in items:
@@ -158,5 +204,11 @@ while True:
         return_item(sid, code, int(input("Return day (1-30): ")))
     elif choice == "4":
         print(waiting_list.items)
+    elif choice == "5":
+        undo()
+    elif choice == "6":
+        for sid in students:
+            print(sid, students[sid]["name"], "Fine:", students[sid]["fine"],
+                  "Items:", len(students[sid]["loans"]))
     elif choice == "0":
         break
