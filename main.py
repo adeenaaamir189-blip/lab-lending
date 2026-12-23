@@ -224,8 +224,36 @@ def return_item(sid, code, return_day):
     print("This student does not have this item.")
 
 
+# ===== Stage 7: Reports =====
+def top_three():
+    copy = items[:]
+    for n in range(3):
+        best = copy[0]
+        for item in copy:
+            if item["times"] > best["times"]:
+                best = item
+        print(n + 1, best["name"], "- borrowed", best["times"], "times")
+        copy.remove(best)
+
+
+def binary_search(code):
+    # codes were added in ascending order, so items is already sorted
+    low = 0
+    high = len(items) - 1
+    while low <= high:
+        mid = (low + high) // 2
+        if items[mid]["code"] == code:
+            return items[mid]
+        elif items[mid]["code"] < code:
+            low = mid + 1
+        else:
+            high = mid - 1
+    return None
+
+
 while True:
-    print("\n1.Items  2.Borrow  3.Return  4.Waiting list  5.Undo  6.Students  7.History  0.Exit")
+    print("\n1.Items  2.Borrow  3.Return  4.Waiting list  5.Undo")
+    print("6.Students  7.History  8.Search  9.Top 3  0.Exit")
     choice = input("Choice: ")
     if choice == "1":
         for item in items:
@@ -254,5 +282,13 @@ while True:
             students[sid]["history"].display()
         else:
             print("Student does not exist.")
+    elif choice == "8":
+        item = binary_search(input("Item code: ").upper())
+        if item is None:
+            print("Not found.")
+        else:
+            print(item["code"], item["name"], "Available:", item["quantity"])
+    elif choice == "9":
+        top_three()
     elif choice == "0":
         break
