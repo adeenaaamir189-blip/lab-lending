@@ -49,6 +49,44 @@ def chargeable_days(due_day, return_day):
     return max(count - GRACE, 0)
 
 
+# ===== Stage 4: Waiting list =====
+class Queue:
+    def __init__(self):
+        self.items = []
+
+    def enqueue(self, value):
+        self.items.append(value)
+
+    def remove(self, value):
+        self.items.remove(value)
+
+
+waiting_list = Queue()
+
+
+def give_item(sid, code, due_day):
+    item = find_item(code)
+    item["quantity"] -= 1
+    item["borrowed"] += 1
+    item["times"] += 1
+    students[sid]["loans"].append({"code": code, "due": due_day})
+
+
+def give_to_waiting(code, day):
+    # final-year students first, then others, each in asking order
+    for wanted in [True, False]:
+        for request in waiting_list.items:
+            sid = request[0]
+            s = students[sid]
+            if (request[1] == code and s["final_year"] == wanted
+                    and s["fine"] <= BLOCK_LIMIT
+                    and len(s["loans"]) < BORROW_LIMIT):
+                waiting_list.remove(request)
+                give_item(sid, code, min(day + 7, 30))
+                print("Item given to", s["name"])
+                return
+
+
 def borrow(sid, codes, due_day):
     if sid not in students:
         print("Student does not exist.")
@@ -62,19 +100,24 @@ def borrow(sid, codes, due_day):
     if len(set(codes)) != len(codes):
         print("Same item code entered twice.")
         return
-
-    # all or nothing: check every item first
     for code in codes:
-        if code not in item_codes or find_item(code)["quantity"] == 0:
-            print("Not available:", code)
+        if code not in item_codes:
+            print("Invalid item code:", code)
             return
 
+    # all or nothing: check every item first
+    available = True
     for code in codes:
-        item = find_item(code)
-        item["quantity"] -= 1
-        item["borrowed"] += 1
-        item["times"] += 1
-        students[sid]["loans"].append({"code": code, "due": due_day})
+        if find_item(code)["quantity"] == 0:
+            available = False
+            print(code, "not available. Added to waiting list.")
+            if (sid, code) not in waiting_list.items:
+                waiting_list.enqueue((sid, code))
+    if not available:
+        return
+
+    for code in codes:
+        give_item(sid, code, due_day)
     print("Borrowed successfully.")
 
 
@@ -92,12 +135,13 @@ def return_item(sid, code, return_day):
             item["quantity"] += 1
             item["borrowed"] -= 1
             print("Returned. Days:", days, "Fine: Rs.", fine)
+            give_to_waiting(code, return_day)
             return
     print("This student does not have this item.")
 
 
 while True:
-    print("\n1.Items  2.Borrow  3.Return  0.Exit")
+    print("\n1.Items  2.Borrow  3.Return  4.Waiting list  0.Exit")
     choice = input("Choice: ")
     if choice == "1":
         for item in items:
@@ -112,5 +156,7 @@ while True:
         sid = input("Student ID: ").upper()
         code = input("Item code: ").upper()
         return_item(sid, code, int(input("Return day (1-30): ")))
+    elif choice == "4":
+        print(waiting_list.items)
     elif choice == "0":
-        break 
+        break
