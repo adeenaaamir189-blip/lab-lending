@@ -8,6 +8,37 @@ FINE_PER_DAY = 20 + (5 * d2)
 GRACE = 1 + (d1 % 2)
 BLOCK_LIMIT = 200 + (10 * (d1 + d2 + d3))
 
+
+# ===== Stage 6: Linked list for history =====
+class Node:
+    def __init__(self, data):
+        self.data = data
+        self.next = None
+
+
+class LinkedList:
+    def __init__(self):
+        self.head = None
+
+    def insert(self, data):
+        new_node = Node(data)
+        if self.head is None:
+            self.head = new_node
+            return
+        current = self.head
+        while current.next is not None:
+            current = current.next
+        current.next = new_node
+
+    def display(self):
+        if self.head is None:
+            print("No history.")
+        current = self.head
+        while current is not None:
+            print(current.data)
+            current = current.next
+
+
 # ===== Stage 1: Store data =====
 names = ["Arduino Kit", "Ultrasonic Sensor", "Camera", "Temperature Sensor",
          "Raspberry Pi", "LED Kit", "Breadboard", "Motor Driver",
@@ -30,7 +61,8 @@ students = {}       # dictionary
 for i in range(8):
     sid = "ST00" + str(i + 1)
     students[sid] = {"name": people[i][0], "final_year": people[i][1],
-                     "fine": 0, "loans": []}
+                     "fine": 0, "loans": [], "history": LinkedList()}
+
 
 # ===== Stage 2: Borrow and return =====
 def find_item(code):
@@ -98,7 +130,11 @@ def undo():
     for item in items:
         item["quantity"], item["borrowed"], item["times"] = stock[item["code"]]
     for sid in students:
-        students[sid]["fine"], students[sid]["loans"] = accounts[sid]
+        old_fine, old_loans = accounts[sid]
+        if students[sid]["fine"] != old_fine or students[sid]["loans"] != old_loans:
+            students[sid]["history"].insert("Last action was undone")
+        students[sid]["fine"] = old_fine
+        students[sid]["loans"] = old_loans
     if request is not None:
         waiting_list.items.insert(position, request)
     print("Last action undone.")
@@ -110,6 +146,7 @@ def give_item(sid, code, due_day):
     item["borrowed"] += 1
     item["times"] += 1
     students[sid]["loans"].append({"code": code, "due": due_day})
+    students[sid]["history"].insert("Borrowed " + code + ", due on " + str(due_day))
 
 
 def give_to_waiting(code, day):
@@ -179,6 +216,7 @@ def return_item(sid, code, return_day):
             item = find_item(code)
             item["quantity"] += 1
             item["borrowed"] -= 1
+            students[sid]["history"].insert("Returned " + code + ", fine Rs. " + str(fine))
             print("Returned. Days:", days, "Fine: Rs.", fine)
             request, position = give_to_waiting(code, return_day)
             undo_stack.push((stock, accounts, request, position))
@@ -187,7 +225,7 @@ def return_item(sid, code, return_day):
 
 
 while True:
-    print("\n1.Items  2.Borrow  3.Return  4.Waiting list  5.Undo  6.Students  0.Exit")
+    print("\n1.Items  2.Borrow  3.Return  4.Waiting list  5.Undo  6.Students  7.History  0.Exit")
     choice = input("Choice: ")
     if choice == "1":
         for item in items:
@@ -210,5 +248,11 @@ while True:
         for sid in students:
             print(sid, students[sid]["name"], "Fine:", students[sid]["fine"],
                   "Items:", len(students[sid]["loans"]))
+    elif choice == "7":
+        sid = input("Student ID: ").upper()
+        if sid in students:
+            students[sid]["history"].display()
+        else:
+            print("Student does not exist.")
     elif choice == "0":
         break
